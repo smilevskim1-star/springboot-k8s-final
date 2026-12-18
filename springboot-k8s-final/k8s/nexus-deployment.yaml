@@ -1,0 +1,64 @@
+# Task: Nexus Repository server Deployment. Data is kept on nexus-pvc.
+# Nexus is slow to start (2-5 minutes) and needs ~2 GB of memory.
+#
+# Apply:  kubectl apply -f k8s/nexus-deployment.yaml
+# Verify: kubectl get deployment nexus
+#         kubectl get pods -l app=nexus
+#         kubectl logs deployment/nexus
+# Initial admin password:
+#         kubectl exec deployment/nexus -- cat /nexus-data/admin.password
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nexus
+  labels:
+    app: nexus
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: nexus
+  template:
+    metadata:
+      labels:
+        app: nexus
+    spec:
+      initContainers:
+        # Nexus runs as uid 200.
+        - name: fix-permissions
+          image: busybox:1.36
+          command: ["sh", "-c", "chown -R 200:200 /nexus-data"]
+          volumeMounts:
+            - name: nexus-data
+              mountPath: /nexus-data
+      containers:
+        - name: nexus
+          image: sonatype/nexus3:latest
+          ports:
+            - containerPort: 8081
+              name: http
+          env:
+            - name: INSTALL4J_ADD_VM_PARAMS
+              value: "-Xms1g -Xmx1g -XX:MaxDirectMemorySize=1g -Djava.util.prefs.userRoot=/nexus-data/javaprefs"
+          volumeMounts:
+            - name: nexus-data
+              mountPath: /nexus-data
+          readinessProbe:
+            httpGet:
+              path: /service/rest/v1/status
+              port: 8081
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            failureThreshold: 60
+          resources:
+            requests:
+              memory: "1536Mi"
+              cpu: "500m"
+            limits:
+              memory: "2560Mi"
+      volumes:
+        - name: nexus-data
+          persistentVolumeClaim:
+            claimName: nexus-pvc

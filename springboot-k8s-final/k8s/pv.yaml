@@ -1,0 +1,58 @@
+# Task: PersistentVolumes (storage on the Minikube node).
+# Minikube keeps everything under /data across restarts.
+# storageClassName "manual" stops Minikube's default provisioner from
+# creating its own volumes, so each PVC in pvc.yaml binds to one of these.
+#
+# Apply:  kubectl apply -f k8s/pv.yaml
+# Verify: kubectl get pv          (STATUS "Available" before PVCs, "Bound" after)
+#         kubectl describe pv mysql-pv
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: mysql-pv
+  labels:
+    app: mysql
+spec:
+  storageClassName: manual
+  capacity:
+    storage: 2Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  hostPath:
+    path: /data/mysql
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: jenkins-pv
+  labels:
+    app: jenkins
+spec:
+  storageClassName: manual
+  capacity:
+    storage: 5Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  hostPath:
+    path: /data/jenkins
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: nexus-pv
+  labels:
+    app: nexus
+spec:
+  storageClassName: manual
+  capacity:
+    storage: 10Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  hostPath:
+    path: /data/nexus
+    type: DirectoryOrCreate

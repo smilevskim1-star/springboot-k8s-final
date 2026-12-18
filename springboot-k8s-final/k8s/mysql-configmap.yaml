@@ -1,0 +1,22 @@
+# Task: ConfigMap holding the MySQL database name, username and password.
+# Used by mysql-deployment.yaml (to create the DB/user on first start) and by
+# webapp-deployment.yaml (to connect).
+#
+# Note: the assignment asks for the username AND password in a ConfigMap.
+# In a real system the password belongs in a Secret (kind: Secret), because
+# ConfigMaps are stored and shown in plain text.
+#
+# Apply:  kubectl apply -f k8s/mysql-configmap.yaml
+# Verify: kubectl get configmap
+#         kubectl describe configmap mysql-config
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mysql-config
+  labels:
+    app: mysql
+data:
+  MYSQL_DATABASE: "myappdb"
+  MYSQL_USER: "myappuser"
+  MYSQL_PASSWORD: "ChangeUserPassword123!"
+  MYSQL_ROOT_PASSWORD: "ChangeRootPassword123!"

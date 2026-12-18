@@ -1,0 +1,74 @@
+# Task: Deployment for the Spring Boot webapp.
+# The image springboot-webapp:1.0 is built straight into Minikube by deploy.sh
+# (minikube image build), so imagePullPolicy is Never.
+# Database settings come from the mysql-config ConfigMap; MYSQL_DATABASE is
+# declared first so Kubernetes can expand $(MYSQL_DATABASE) in the JDBC URL.
+#
+# Apply:  kubectl apply -f k8s/webapp-deployment.yaml
+# Verify: kubectl get deployment webapp
+#         kubectl get pods -l app=webapp
+#         kubectl logs deployment/webapp
+#         kubectl port-forward service/webapp-service 8080:8080   then  curl http://localhost:8080/
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webapp
+  labels:
+    app: webapp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: webapp
+  template:
+    metadata:
+      labels:
+        app: webapp
+    spec:
+      initContainers:
+        # Wait until MySQL accepts connections before starting Spring Boot.
+        - name: wait-for-mysql
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z mysql-service 3306; do echo waiting for mysql; sleep 3; done"]
+      containers:
+        - name: webapp
+          image: springboot-webapp:1.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          env:
+            - name: MYSQL_DATABASE
+              valueFrom:
+                configMapKeyRef:
+                  name: mysql-config
+                  key: MYSQL_DATABASE
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:mysql://mysql-service:3306/$(MYSQL_DATABASE)?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: mysql-config
+                  key: MYSQL_USER
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                configMapKeyRef:
+                  name: mysql-config
+                  key: MYSQL_PASSWORD
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
